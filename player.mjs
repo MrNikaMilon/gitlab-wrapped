@@ -229,7 +229,7 @@ function play(slides, avatar) {
         [{ transform: `scaleX(${(slideDuration - remaining) / slideDuration})` }, { transform: 'scaleX(1)' }],
         { duration: remaining, easing: 'linear', fill: 'forwards' });
     }
-    if (index < slides.length - 1) timer = setTimeout(() => navigate(index + 1), remaining);
+    timer = setTimeout(() => next.click(), remaining);
   }
   function pauseTimer() {
     clearTimeout(timer);
@@ -273,7 +273,7 @@ function play(slides, avatar) {
   previous.onclick = () => { if (index) navigate(index - 1); };
   next.onclick = () => {
     if (index < slides.length - 1) navigate(index + 1);
-    else navigate(index, () => { reel.close(); document.querySelector('#share')?.scrollIntoView(); });
+    else navigate(index, () => { reel.close(); document.querySelector('#save-card')?.focus(); });
   };
   reel.querySelector('#leave').onclick = () => navigate(index, () => reel.close());
   const languageButton = reel.querySelector('#language');
@@ -306,6 +306,11 @@ function play(slides, avatar) {
     if (event.key === 'ArrowRight') next.click();
   };
   document.querySelector('#play')?.addEventListener('click', open);
+  document.querySelector('#back-story')?.addEventListener('click', () => {
+    open();
+    index = slides.length - 1;
+    show();
+  });
   open();
 }
 

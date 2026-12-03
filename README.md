@@ -1,6 +1,6 @@
 # GitLab Wrapped
 
-Turn a year of GitLab activity into a standalone HTML report with a contribution calendar, merge request stats, five top repositories and shareable PNG cards. Requires Node.js 22+ and uses only built-in modules.
+Turn a year of GitLab activity into a standalone HTML report with a contribution calendar, merge request stats, five top repositories and local PNG cards. Requires Node.js 22+ and uses only built-in modules.
 
 ## Try the demo
 
@@ -8,7 +8,7 @@ Turn a year of GitLab activity into a standalone HTML report with a contribution
 node wrapped.mjs --demo --out demo.html
 ```
 
-Open `reports/demo.html` in your browser to explore the report or export a card.
+Open `reports/demo.html` in your browser to play the story. On the final screen, swipe between four card styles, choose a color and save a PNG. **You vs last year** compares your activity through the same date in both years using the available GitLab history.
 
 ## Use your GitLab data
 

@@ -39,12 +39,26 @@ async function main() {
   const dates = bounds => Array.from({ length: 1 + (Date.parse(bounds) - Date.parse(start)) / dayMs },
     (_, index) => new Date(Date.parse(start) + index * dayMs).toISOString().slice(0, 10));
   const calendar = Object.fromEntries(dates(end).map(date => [date, 0]));
+  const priorStart = (year - 1) + '-01-01';
+  const priorCutoff = (year - 1) + (cutoff.endsWith('-02-29') ? '-02-28' : cutoff.slice(4));
+  const priorCalendar = {};
+  for (let time = Date.parse(priorStart); time <= Date.parse(priorCutoff); time += dayMs) {
+    priorCalendar[new Date(time).toISOString().slice(0, 10)] = 0;
+  }
+  const priorWeekdays = Array(7).fill(0);
+  let priorCommits = 0;
   const mergedMonths = Array(12).fill(0);
   const weekdayCommits = Array(7).fill(0);
   const totals = { opened: 0, merged: 0, pushes: 0, commits: 0, events: 0 };
   const inPeriod = date => date && date >= start && date <= cutoff;
   const repositoryCommits = new Map();
   function add(date, kind, commits = 0, repositoryId) {
+    if (date >= priorStart && date <= priorCutoff) {
+      priorCalendar[date]++;
+      priorCommits += commits;
+      priorWeekdays[new Date(date).getUTCDay()] += commits;
+      return;
+    }
     if (!inPeriod(date)) return;
     calendar[date]++;
     totals[kind]++;
@@ -64,7 +78,7 @@ async function main() {
   try {
     let api;
     if (values.demo) {
-      for (const [index, date] of dates(cutoff).entries()) {
+      for (const [index, date] of [...Object.keys(priorCalendar), ...dates(cutoff)].entries()) {
         if ([0, 6].includes(new Date(date).getUTCDay()) || index % 13 === 4) continue;
         const pushes = 1 + (index * 17 % 5);
         const repositoryId = 1 + index % 8;
@@ -81,7 +95,7 @@ async function main() {
       displayName = values.name ?? user.name ?? user.username ?? displayName;
       avatarUrl = user.avatar_url;
       const before = new Date(Date.parse(end) + 2 * dayMs).toISOString().slice(0, 10);
-      const after = new Date(Date.parse(start) - 2 * dayMs).toISOString().slice(0, 10);
+      const after = new Date(Date.parse(priorStart) - 2 * dayMs).toISOString().slice(0, 10);
       const filter = { scope: 'created_by_me', order_by: 'updated_at', sort: 'asc' };
       const [events, requests] = await Promise.all([
         api.list('users/' + user.id + '/events', { after, before }),
@@ -123,7 +137,8 @@ async function main() {
       months[Number(date.slice(5, 7)) - 1] += count;
     }
 
-    const html = render({ year, start, end, cutoff, calendar, totals, months, mergedMonths, weekdayCommits, longest, topRepositories,
+    const previous = { year: year - 1, cutoff: priorCutoff, calendar: priorCalendar, commits: priorCommits, weekdays: priorWeekdays };
+    const html = render({ previous, year, start, end, cutoff, calendar, totals, months, mergedMonths, weekdayCommits, longest, topRepositories,
       tz: values.tz, demo: !!values.demo,
       name: displayName, avatar: avatarUrl });
     const temporary = path + '.' + randomUUID() + '.tmp';

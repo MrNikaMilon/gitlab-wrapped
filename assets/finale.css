@@ -1,0 +1,21 @@
+#finale{box-sizing:border-box;width:min(100%,400px);min-height:min(850px,96dvh);margin:2dvh auto;padding:18px 22px;background:#0b0b0b;color:#f6f3eb;border:1px solid #444;border-radius:26px;text-align:center;font-family:Archivo,sans-serif}
+#finale button,#comparison button{cursor:pointer;color:inherit;background:transparent;border:0}
+#finale .final-tools{display:flex;align-items:center;justify-content:space-between;font:600 11px JetBrainsMono,monospace;text-transform:uppercase;letter-spacing:.06em}
+.final-tools button{font:inherit;text-transform:inherit}
+#finale .preview{display:flex;align-items:center;justify-content:center;gap:4px;margin:12px -18px}
+#poster{width:min(72vw,32dvh,294px);height:auto;max-height:none;touch-action:pan-y;border:1px solid #444;border-radius:18px;margin:0}
+#finale .preview button{padding:7px;border:1px solid #555;border-radius:50%}
+#styles,#swatches{display:flex;align-items:center;justify-content:center;gap:5px}
+#styles button{width:18px;height:20px;padding:0;position:relative}
+#styles button::after{content:'';position:absolute;inset:7px 4px;background:#666;border-radius:6px}
+#styles button[aria-pressed=true]::after{inset-inline:0;background:#eee}
+#style-name{font:600 12px JetBrainsMono,monospace;text-transform:uppercase}
+#swatches{gap:10px;margin:22px auto}
+#swatches button{width:28px;height:28px;padding:0;border:1px solid #ffffff88;border-radius:50%}
+#swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:3px}
+#finale #save-card{width:95%;background:#d6ff37;color:#111;border-radius:40px;padding:14px;font-weight:800;margin:0 auto 12px}
+#comparison{background:#f6f3eb;color:#111;width:min(430px,93vw);box-sizing:border-box;border:0;border-radius:24px;padding:24px;font-family:Archivo,sans-serif}
+#comparison form{float:right}#comparison button{border:1px solid;border-radius:50%}
+#comparison p,#comparison small{color:#555;font:11px JetBrainsMono,monospace}
+#comparison table{margin:20px 0;width:100%}#comparison td,#comparison th{color:#111;border-color:#ccc;padding:10px 2px}#comparison td:first-child{text-align:left}
+#comparison td.gain{color:#365900}#comparison td.loss{color:#9e1956}
