@@ -7,3 +7,4 @@ reports/
 *.png
 *.zip
 .idea
+/references/

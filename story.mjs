@@ -1,3 +1,4 @@
+import { storyPlayer, intro, commitSlide } from './player.mjs';
 export function interactive(report) {
   const format = new Intl.NumberFormat('en-US');
   const label = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
@@ -35,15 +36,17 @@ export function interactive(report) {
       [format.format(report.totals.commits), 'commits'],
       [format.format(best), 'days in a row'],
     ],
-    slides: [
-      ['Merge requests', format.format(report.totals.merged), report.totals.opened + ' merge requests opened this year'],
-      ['Commits', format.format(report.totals.commits), 'In recorded pushes'],
-      ['Push events', format.format(report.totals.pushes), 'Across the available GitLab history'],
-      ['Longest streak', best ? best + ' days' : '—', range],
-      ['Best month', month, peakMonth ? peakMonth + ' actions' : ''],
-      ['Most active weekday', day, peakWeekday ? peakWeekday + ' actions this year' : ''],
-    ],
   };
+  const languages = new Map();
+  const measured = report.topRepositories.filter(repo => Object.keys(repo.languages ?? {}).length);
+  for (const repo of measured) {
+    for (const [language, percent] of Object.entries(repo.languages)) {
+      languages.set(language, (languages.get(language) ?? 0) + percent / measured.length);
+    }
+  }
+  const languageRows = [...languages].sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([language, percent]) => [language, Math.round(percent) + '%']);
+  const starred = report.topRepositories.filter(repo => repo.stars != null);
   return `
 <section class="panel share" id="share">
   <h2>Your Wrapped card</h2>
@@ -57,45 +60,32 @@ export function interactive(report) {
     <canvas id="card" role="img" aria-label="Wrapped card preview"></canvas>
   </div>
 </section>
-<dialog id="story" aria-labelledby="slide-title">
-  <div class="story-top"><progress id="progress"></progress><button id="close-story" type="button" aria-label="Close">×</button></div>
-  <div class="slide" aria-live="polite">
-    <h2 id="slide-title"></h2><strong id="slide-value"></strong><p id="slide-note"></p>
-  </div>
-  <div class="story-actions"><button id="previous" type="button">← Back</button><button id="next" type="button">Next →</button></div>
-</dialog>
+${storyPlayer([
+  intro(report.name, report.year),
+  commitSlide(report.totals.commits, report.start, report.cutoff),
+  { kind: 'streak', label: 'Longest streak', title: best ? "Consistency is key. You didn’t miss a day for" : "Consistency is key…",
+    value: best, blocks: 12, note: best === 1 ? 'day straight.' : 'days straight.', footer: range },
+  { kind: 'weekday', label: 'Peak performance day', title: peakWeekday ? 'We analysed your patterns. One day stood out.' : 'No activity recorded yet.',
+    rows: ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(label => [label, '', label === day]),
+    footer: peakWeekday ? peakWeekday + ' actions on ' + day + 's.' : '' },
+  { kind: 'merges', label: 'Merge requests', title: 'Opened, reviewed, merged.', value: data.metrics[0][0],
+    note: 'merge requests merged.', footer: data.metrics[1][0] + ' opened this year' },
+  { kind: 'ranking', label: 'Top repositories', title: 'Where you shipped.',
+    rows: report.topRepositories.map(repo => [repo.name, repo.commits + ' commits']),
+    footer: report.topRepositories.length ? 'By commits in recorded pushes' : 'No recorded commits' },
+  ...(starred.length ? [{ kind: 'stars', label: 'Stars · top repositories', title: 'They say reach for the stars.',
+    value: starred.reduce((sum, repo) => sum + repo.stars, 0), note: 'You didn’t reach. You collected.',
+    footer: 'Current stars across ' + starred.length + ' ranked repositories' }] : []),
+  ...(languageRows.length ? [{ kind: 'ranking', label: 'Top languages', title: languageRows.length === 5 ? 'These five spoke back.' : 'The languages you shipped.',
+    rows: languageRows, footer: 'Average language share across measured top repositories' }] : []),
+  { kind: 'merges', label: 'Push events', title: 'Across the available GitLab history', value: report.totals.pushes, note: 'pushes this year.' },
+  { kind: 'month', label: 'Best month', title: month, note: peakMonth + ' recorded actions.', chart: report.months, footer: report.year + ' edition' }
+], report.avatar)}
 <script>(${browser.toString()})(${JSON.stringify(data).replace(/</g, '\\u003c')});</script>`;
 }
 
 function browser(data) {
   const get = id => document.getElementById(id);
-  const dialog = get('story');
-  let step = 0;
-  function show() {
-    dialog.style.setProperty('--slide-color', ['#d6ff37','#ff51ab','#c6a9ff','#ff7025','#94a1ff','#d6ff37'][step]);
-    const [title, value, note] = data.slides[step];
-    get('slide-title').textContent = title;
-    get('slide-value').textContent = value;
-    get('slide-note').textContent = note;
-    get('progress').max = data.slides.length;
-    get('progress').value = step + 1;
-    get('previous').disabled = step === 0;
-    get('next').textContent = step === data.slides.length - 1 ? 'See my card ↓' : 'Next →';
-  }
-  get('play').onclick = () => { step = 0; show(); dialog.showModal(); };
-  get('close-story').onclick = () => dialog.close();
-  get('previous').onclick = () => { if (step > 0) { step--; show(); } };
-  get('next').onclick = () => {
-    if (step < data.slides.length - 1) { step++; show(); return; }
-    dialog.close();
-    get('style').focus();
-    get('share').scrollIntoView();
-  };
-  dialog.addEventListener('keydown', event => {
-    if (event.key === 'ArrowLeft') get('previous').click();
-    if (event.key === 'ArrowRight') get('next').click();
-  });
-
   const canvas = get('card');
   const ctx = canvas.getContext('2d');
   const colors = {

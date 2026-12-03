@@ -1,34 +1,35 @@
-import { interactive } from './story.mjs';
+import { fox, favicon } from './player.mjs';
+import {interactive} from './story.mjs';
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const number = new Intl.NumberFormat('en-US');
 
 function escape(value) {
-  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  return String(value).replace(/[&<>"']/g, match => entities[match]);
+    const entities = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+    return String(value).replace(/[&<>"']/g, match => entities[match]);
 }
 
 export function render(report) {
-  const { year, totals, calendar, demo, cutoff, tz, name, longest } = report;
-  const count = Object.values(calendar).reduce((sum, value) => sum + value, 0);
-  const days = Object.values(calendar).filter(Boolean).length;
-  const peak = Math.max(...report.months);
-  const firstDay = new Date(report.start).getUTCDay();
-  const blanks = '<i aria-hidden="true"></i>'.repeat((firstDay + 6) % 7);
-  const cells = Object.entries(calendar).map(([date, value]) => {
-    const level = date > cutoff ? 'future' : Math.min(4, value);
-    return '<i class="c' + level + '" title="' + date + ' · ' + value + '"></i>';
-  }).join('');
-  const bars = report.months.map((value, i) => '<div class="month"><span>' + (value || '') +
-    '</span><b style="--percent:' + (peak ? 100 * value / peak : 0) + '%"></b><small>' + months[i] +
-    '</small></div>').join('');
-  const stat = (value, label) => '<div class="stat"><strong>' + number.format(value) +
-    '</strong><span>' + label + '</span></div>';
+    const {year, totals, calendar, demo, cutoff, tz, name, longest} = report;
+    const count = Object.values(calendar).reduce((sum, value) => sum + value, 0);
+    const days = Object.values(calendar).filter(Boolean).length;
+    const peak = Math.max(...report.months);
+    const firstDay = new Date(report.start).getUTCDay();
+    const blanks = '<i aria-hidden="true"></i>'.repeat((firstDay + 6) % 7);
+    const cells = Object.entries(calendar).map(([date, value]) => {
+        const level = date > cutoff ? 'future' : Math.min(4, value);
+        return '<i class="c' + level + '" title="' + date + ' · ' + value + '"></i>';
+    }).join('');
+    const bars = report.months.map((value, i) => '<div class="month"><span>' + (value || '') +
+        '</span><b style="--percent:' + (peak ? 100 * value / peak : 0) + '%"></b><small>' + months[i] +
+        '</small></div>').join('');
+    const stat = (value, label) => '<div class="stat"><strong>' + number.format(value) +
+        '</strong><span>' + label + '</span></div>';
 
-  return `<!doctype html>
+    return `<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><link rel="icon" href="${favicon}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GitLab Wrapped · ${year}</title>
 <style>
@@ -101,39 +102,6 @@ dialog{background:#090909;border:2px solid #666;box-shadow:8px 8px #43cb55}.slid
 </style>
 </head>
 <body data-year="${year}">
-<header><span>GITLAB WRAPPED</span><span>${demo ? 'DEMO DATA' : year + ' · YEAR IN REVIEW'}</span></header>
-<main>
-<section class="hero">
-<div class="eyebrow">${escape(name)}</div>
-<h1>My <em>${year}</em></h1>
-<p>${number.format(count)} actions · ${days} active days</p>
-<div class="hero-actions"><button id="play" type="button">Play my story →</button><a href="#summary">See stats ↓</a></div>
-</section>
-<section class="summary" id="summary" aria-label="Year in review">
-${stat(totals.merged, 'Merged MRs')}${stat(totals.opened, 'Opened MRs')}${stat(totals.pushes, 'Pushes')}${stat(totals.commits, 'Commits')}
-</section>
-<section class="panel">
-<h2>Activity calendar</h2>
-<p class="sub">${days} active days · ${longest} days in the longest streak</p>
-<div class="heat" aria-hidden="true">${blanks}${cells}</div>
-<div class="legend" aria-hidden="true">Less <i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i> More</div>
-</section>
-<div class="charts">
-<section class="panel"><h2>Monthly activity</h2>
-<p class="sub">${peak ? 'Best month · ' + months[report.months.indexOf(peak)] : 'No activity this year'}</p>
-<div class="bars" role="img" aria-label="${months.map((month, i) => month + ' ' + report.months[i]).join(', ')}">${bars}</div>
-</section>
-<section class="panel"><h2>Top repositories</h2>
-<p class="sub">By commits in your recorded pushes</p>
-${report.topRepositories.length ? '<table><thead><tr><th scope="col">Repository</th><th scope="col">Commits</th></tr></thead><tbody>' +
-  report.topRepositories.map(repo => '<tr><th scope="row">' + escape(repo.name) + '</th><td>' + number.format(repo.commits) + '</td></tr>').join('') +
-  '</tbody></table>' : '<p>No recorded commits for this period.</p>'}
-</section>
-</div>
 ${interactive(report)}
-</main>
-<footer><details><summary>How the numbers are counted</summary>
-<p>${year}-01-01 — ${cutoff} · ${escape(tz)}. Counts include your MR openings and merges, pushes and ${totals.events} other GitLab events. Opening and merging one MR count as two actions. Commits are summed from available push event counts. Repeated pushes may include the same commit, and pushed commits can have other authors. Coverage depends on event retention and account permissions.</p>
-</details></footer>
 </body></html>`;
 }
