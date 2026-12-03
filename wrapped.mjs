@@ -1,7 +1,8 @@
 import { gitlab } from './gitlab.mjs';
 import { parseArgs } from 'node:util';
-import { writeFile, rename, rm } from 'node:fs/promises';
+import { mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { basename, join } from 'node:path';
 import { render } from './report.mjs';
 
 const dayMs = 86_400_000;
@@ -95,7 +96,8 @@ async function main() {
   const demoNames = ['web', 'api', 'mobile', 'platform', 'design-system', 'analytics', 'infra', 'docs'];
   const topRepositories = await Promise.all(ranked.map(async ([id, commits]) => {
     const details = api ? await api.get('projects/' + id, [403, 404]) : null;
-    const name = values.demo ? demoNames[id - 1] : details?.path_with_namespace ?? 'Repository #' + id;
+    const fullName = values.demo ? demoNames[id - 1] : details?.path_with_namespace;
+    const name = fullName?.split('/').filter(Boolean).at(-1) ?? 'Repository #' + id;
     return { name, commits };
   }));
 
@@ -111,7 +113,9 @@ async function main() {
   const html = render({ year, start, end, cutoff, calendar, totals, months, mergedMonths, longest, topRepositories,
     tz: values.tz, demo: !!values.demo,
     name: values.name ?? (values.demo ? 'Alex Volkov' : 'My year') });
-  const path = values.out ?? 'gitlab-wrapped-' + year + '.html';
+  const outputDirectory = 'reports';
+  await mkdir(outputDirectory, { recursive: true });
+  const path = join(outputDirectory, basename(values.out ?? 'gitlab-wrapped-' + year + '.html'));
   const temporary = path + '.' + randomUUID() + '.tmp';
   try {
     await writeFile(temporary, html, { mode: 0o600, flag: 'wx' });
