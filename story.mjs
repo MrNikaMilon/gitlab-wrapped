@@ -26,9 +26,17 @@ export function interactive(report) {
     }
   }
   const peakMonth = Math.max(...report.months);
-  const peakWeekday = Math.max(...weekdays);
+  const weekdayHasCommits = report.weekdayCommits?.some(count => count > 0) ?? false;
+  const weekdayCounts = weekdayHasCommits ? report.weekdayCommits : weekdays;
+  const peakWeekday = Math.max(...weekdayCounts);
   const month = peakMonth ? label.format(new Date(Date.UTC(report.year, report.months.indexOf(peakMonth)))) : '—';
-  const day = peakWeekday ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekdays.indexOf(peakWeekday)] : '—';
+  const day = peakWeekday ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekdayCounts.indexOf(peakWeekday)] : '—';
+  const weekdayFooter = weekdayHasCommits
+    ? format.format(peakWeekday) + ' commits on ' + day + 's. The code just flows.'
+    : peakWeekday ? peakWeekday + ' actions on ' + day + 's.' : '';
+  const weekdayFooterRu = weekdayHasCommits
+    ? format.format(peakWeekday) + ' коммитов по ' + ({Monday:'понедельникам',Tuesday:'вторникам',Wednesday:'средам',Thursday:'четвергам',Friday:'пятницам',Saturday:'субботам',Sunday:'воскресеньям'}[day] ?? '') + '. Код так и льётся.'
+    : peakWeekday ? peakWeekday + ' действий по ' + ({Monday:'понедельникам',Tuesday:'вторникам',Wednesday:'средам',Thursday:'четвергам',Friday:'пятницам',Saturday:'субботам',Sunday:'воскресеньям'}[day] ?? '') + '.' : '';
   const data = {
     name: report.name, year: report.year, demo: report.demo, month, day,
     mergedMonths: report.mergedMonths, activity: Object.values(report.calendar),
@@ -82,10 +90,10 @@ ${storyPlayer([
     note: best === 1 ? 'день подряд.' : 'дней подряд.', footer: rangeRu }),
   bilingual({ kind: 'weekday', label: 'Peak performance day', title: peakWeekday ? 'We analysed your patterns. One day stood out.' : 'No activity recorded yet.',
     rows: ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(label => [label, '', label === day]),
-    footer: peakWeekday ? peakWeekday + ' actions on ' + day + 's.' : '' },
+    footer: weekdayFooter },
   { label: 'Самый активный день', title: peakWeekday ? 'Мы изучили твою активность. Один день выделился.' : 'Активности пока нет.',
-    rows: ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'].map((name, index) => [name, '', peakWeekday > 0 && index === (weekdays.indexOf(day) + 6) % 7]),
-    footer: peakWeekday ? peakWeekday + ' действий по ' + ({Monday:'понедельникам',Tuesday:'вторникам',Wednesday:'средам',Thursday:'четвергам',Friday:'пятницам',Saturday:'субботам',Sunday:'воскресеньям'}[day] ?? '') + '.' : '' }),
+    rows: ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'].map((name, index) => [name, '', peakWeekday > 0 && index === (weekdayCounts.indexOf(peakWeekday) + 6) % 7]),
+    footer: weekdayFooterRu }),
   bilingual({ kind: 'merges', label: 'Merge requests', title: 'Opened, reviewed, merged.', value: data.metrics[0][0],
     note: 'merge requests merged.', footer: data.metrics[1][0] + ' opened this year' },
   { label: 'Мёрдж-реквесты', title: 'Открывал, проверял, вливал.', note: 'мёрдж-реквестов влито.', footer: data.metrics[1][0] + ' открыто за год' }),

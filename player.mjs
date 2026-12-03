@@ -197,23 +197,24 @@ function play(slides, avatar) {
     [...body.children].forEach((child, childIndex) => {
       if (!child.classList.contains('marquee')) {
         child.style.animationDelay = slide.kind === 'weekday' && child.tagName === 'FOOTER'
-          ? '7900ms' : (140 + childIndex * 220) + 'ms';
+          ? '5200ms' : (140 + childIndex * 220) + 'ms';
       }
     });
     scene.replaceChildren(body);
     if (slide.kind === 'weekday') {
       const rows = [...body.querySelectorAll('.weekday-row')];
-      const sweepStart = 2600;
+      const sweepStart = 3200;
+      const sweepStep = 180;
       rows.forEach((row, rowIndex) => {
         const passing = setTimeout(() => {
           row.classList.add('passing');
-          const clear = setTimeout(() => row.classList.remove('passing'), 420);
+          const clear = setTimeout(() => row.classList.remove('passing'), 260);
           revealTimers.push(clear);
-        }, sweepStart + rowIndex * 570);
+        }, sweepStart + rowIndex * sweepStep);
         revealTimers.push(passing);
       });
       const winner = rows.find(row => row.dataset.winner === 'true');
-      const settle = setTimeout(() => winner?.classList.add('active'), sweepStart + rows.length * 570 + 180);
+      const settle = setTimeout(() => winner?.classList.add('active'), sweepStart + rows.length * sweepStep + 120);
       revealTimers.push(settle);
     }
     previous.disabled = !index;

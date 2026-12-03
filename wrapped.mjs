@@ -40,6 +40,7 @@ async function main() {
     (_, index) => new Date(Date.parse(start) + index * dayMs).toISOString().slice(0, 10));
   const calendar = Object.fromEntries(dates(end).map(date => [date, 0]));
   const mergedMonths = Array(12).fill(0);
+  const weekdayCommits = Array(7).fill(0);
   const totals = { opened: 0, merged: 0, pushes: 0, commits: 0, events: 0 };
   const inPeriod = date => date && date >= start && date <= cutoff;
   const repositoryCommits = new Map();
@@ -48,6 +49,7 @@ async function main() {
     calendar[date]++;
     totals[kind]++;
     totals.commits += commits;
+    if (kind === 'pushes' && date) weekdayCommits[new Date(date).getUTCDay()] += commits;
     if (repositoryId != null && commits > 0) {
       repositoryCommits.set(repositoryId, (repositoryCommits.get(repositoryId) ?? 0) + commits);
     }
@@ -121,7 +123,7 @@ async function main() {
       months[Number(date.slice(5, 7)) - 1] += count;
     }
 
-    const html = render({ year, start, end, cutoff, calendar, totals, months, mergedMonths, longest, topRepositories,
+    const html = render({ year, start, end, cutoff, calendar, totals, months, mergedMonths, weekdayCommits, longest, topRepositories,
       tz: values.tz, demo: !!values.demo,
       name: displayName, avatar: avatarUrl });
     const temporary = path + '.' + randomUUID() + '.tmp';
