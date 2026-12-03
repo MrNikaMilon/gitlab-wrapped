@@ -145,7 +145,7 @@ function play(slides, avatar) {
     }
     body.append(element('small', copy.label));
     if (copy.titleSequence?.length) {
-      const step = slide.layout === 'languages' ? 850 : slide.kind === 'month' ? 1350 : 1550;
+      const step = slide.layout === 'languages' ? 1000 : slide.kind === 'month' ? 1550 : 1800;
       body.append(sequence('h2', copy.titleSequence, 'sequence-title', step));
     } else body.append(element('h2', copy.title));
     if (copy.lead) body.append(element('h2', copy.lead, 'lead-copy'));
@@ -154,26 +154,26 @@ function play(slides, avatar) {
       if (String(slide.value).replace(/\D/g, '').length >= 4) value.classList.add('compact-value');
       body.append(value);
       if (slide.kind === 'commits') value.style.animationDelay = '2350ms';
-      if (slide.kind === 'stars') value.style.animationDelay = '2200ms';
+      if (slide.kind === 'stars') value.style.animationDelay = '2600ms';
       if (!preserveProgress) countUp(value, slide.value,
-        slide.kind === 'commits' ? 2350 : slide.kind === 'stars' ? 2200 : 240,
+        slide.kind === 'commits' ? 2350 : slide.kind === 'stars' ? 2600 : 240,
         slide.kind === 'commits' ? 1500 : slide.kind === 'stars' ? 1700 : 2300);
     }
     if (slide.kind === 'month' && copy.resultName) {
       const result = element('div', '', 'month-result');
-      result.style.animationDelay = '1750ms';
+      result.style.animationDelay = '2200ms';
       result.append(element('b', copy.resultName, 'month-result-name'));
       const sentence = element('p', '', 'month-result-copy');
       const number = element('span', String(copy.resultValue ?? 0), 'month-result-number');
       sentence.append(number, document.createTextNode(copy.resultSuffix ?? ''));
       result.append(sentence);
       body.append(result);
-      if (!preserveProgress) countUp(number, String(copy.resultValue ?? 0), 1800, 900);
+      if (!preserveProgress) countUp(number, String(copy.resultValue ?? 0), 2250, 900);
     }
     if (copy.note) {
       const note = element('p', copy.note);
       if (slide.kind === 'commits') note.style.animationDelay = '4050ms';
-      if (slide.kind === 'stars') note.style.animationDelay = '4100ms';
+      if (slide.kind === 'stars') note.style.animationDelay = '4500ms';
       body.append(note);
     }
     if (slide.blocks) {
@@ -220,7 +220,7 @@ function play(slides, avatar) {
         const row = element('li', '', slide.kind === 'weekday' ? 'weekday-row' : active ? 'active' : '');
         if (slide.kind === 'weekday' && active) row.dataset.winner = 'true';
         const rowDelay = slide.kind === 'weekday' ? 240 + list.children.length * 250 : rank != null
-          ? rank === 1 ? 2250 : 2650 + (rank - 2) * 500
+          ? rank === 1 ? 2550 : 2900 + (rank - 2) * 400
           : slide.layout === 'repositories'
             ? list.children.length === 0 ? 1500 : 1900 + (list.children.length - 1) * 500
             : 240 + list.children.length * 250;
@@ -241,7 +241,7 @@ function play(slides, avatar) {
       if (!child.classList.contains('marquee')) {
         if (!child.style.animationDelay) child.style.animationDelay = slide.kind === 'weekday' && child.tagName === 'FOOTER'
           ? '5200ms' : slide.kind === 'stars' && child.tagName === 'FOOTER'
-            ? '6200ms' : ['languages','repositories'].includes(slide.layout) && child.tagName === 'FOOTER'
+            ? '6500ms' : ['languages','repositories'].includes(slide.layout) && child.tagName === 'FOOTER'
               ? '5200ms' : slide.kind === 'commits' && child.tagName === 'FOOTER'
                 ? '6000ms' : (140 + childIndex * 220) + 'ms';
       }
