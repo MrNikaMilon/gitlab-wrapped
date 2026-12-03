@@ -27,13 +27,15 @@ export function finale(report, languages) {
     languages: languages.map(([name]) => name), merges: report.totals.merged
   };
   return `<style>${css}</style><section id="finale" aria-label="Your Wrapped card">
-  <div class="final-tools"><button id="back-story">← Back</button><span>Swipe for styles</span></div>
+  <div class="final-tools"><span class="final-brand"><i aria-hidden="true"></i> GITLAB WRAPPED</span><button id="back-story">← Back to story</button></div>
+  <p class="final-eyebrow">ONE YEAR. ONE CARD.</p>
   <div class="preview"><button id="prev-style" aria-label="Previous style">←</button>
   <canvas id="poster" width="720" height="1280" aria-label="Year in review card"></canvas>
   <button id="next-style" aria-label="Next style">→</button></div>
-  <div id="styles" aria-label="Card styles"></div><strong id="style-name" aria-live="polite"></strong>
-  <div id="swatches" aria-label="Card colors"></div>
-  <button id="save-card">Save image</button>
+  <div class="chooser-label">STYLE</div><div id="styles" aria-label="Card styles"></div>
+  <strong id="style-name" aria-live="polite"></strong>
+  <div class="chooser-label palette-label">PALETTE</div><div id="swatches" aria-label="Card colors"></div>
+  <button id="save-card">Download card ↓</button>
   <div class="final-tools"><button id="play">↻ Replay</button><button id="compare">You vs ${prior.year} ↑</button></div>
   </section><dialog id="comparison" aria-labelledby="compare-title"><form method="dialog"><button aria-label="Close comparison">×</button></form>
   <h2 id="compare-title">You vs ${prior.year}</h2><p>${prior.cutoff} → ${report.cutoff} · year to date</p>
@@ -131,7 +133,8 @@ function gallery(data) {
   for(const [id,items] of [['styles',styles],['swatches',names]]) {
     items.forEach((name,i)=>{
       const btn=document.createElement('button');btn.setAttribute('aria-label',name);btn.title=name;
-      if(id==='swatches')btn.style.backgroundColor=colors[i];
+      if(id==='styles')btn.textContent=name;
+      else btn.style.backgroundColor=colors[i];
       btn.onclick=()=>{if(id==='styles')style=i;else palette=i;draw()};byId(id).append(btn);
     });
   }
