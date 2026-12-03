@@ -1,0 +1,128 @@
+import { gitlab } from './gitlab.mjs';
+import { parseArgs } from 'node:util';
+import { writeFile, rename, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { render } from './report.mjs';
+
+const dayMs = 86_400_000;
+
+async function main() {
+  const { values } = parseArgs({ options: {
+    url: { type: 'string' },
+    year: { type: 'string' },
+    tz: { type: 'string', default: 'Europe/Moscow' },
+    name: { type: 'string' },
+    out: { type: 'string' },
+    demo: { type: 'boolean' },
+    help: { type: 'boolean' },
+    // Older releases used these flags to show repository names.
+    'repo-names': { type: 'boolean' },
+    'project-names': { type: 'boolean' },
+  } });
+  if (values.help) {
+    console.log('node wrapped.mjs [--url https://gitlab.example.com] [--year 2026] [--tz Europe/Moscow]\n  [--name "Display name"] [--out wrapped.html] [--demo]');
+    return;
+  }
+  const formatDay = new Intl.DateTimeFormat('en-CA', {
+    timeZone: values.tz, year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  const today = formatDay.format(new Date());
+  const year = Number(values.year ?? today.slice(0, 4));
+  if (!Number.isInteger(year) || year < 2000 || year > Number(today.slice(0, 4))) {
+    throw Error('Choose a year between 2000 and the current year.');
+  }
+  const start = year + '-01-01';
+  const end = year + '-12-31';
+  const cutoff = today < end ? today : end;
+  const dates = bounds => Array.from({ length: 1 + (Date.parse(bounds) - Date.parse(start)) / dayMs },
+    (_, index) => new Date(Date.parse(start) + index * dayMs).toISOString().slice(0, 10));
+  const calendar = Object.fromEntries(dates(end).map(date => [date, 0]));
+  const mergedMonths = Array(12).fill(0);
+  const totals = { opened: 0, merged: 0, pushes: 0, commits: 0, events: 0 };
+  const inPeriod = date => date && date >= start && date <= cutoff;
+  const repositoryCommits = new Map();
+  function add(date, kind, commits = 0, repositoryId) {
+    if (!inPeriod(date)) return;
+    calendar[date]++;
+    totals[kind]++;
+    totals.commits += commits;
+    if (repositoryId != null && commits > 0) {
+      repositoryCommits.set(repositoryId, (repositoryCommits.get(repositoryId) ?? 0) + commits);
+    }
+    if (kind === 'merged') mergedMonths[Number(date.slice(5, 7)) - 1]++;
+  }
+
+  let api;
+  if (values.demo) {
+    for (const [index, date] of dates(cutoff).entries()) {
+      if ([0, 6].includes(new Date(date).getUTCDay()) || index % 13 === 4) continue;
+      const pushes = 1 + (index * 17 % 5);
+      const repositoryId = 1 + index % 8;
+      for (let push = 0; push < pushes; push++) {
+        add(date, 'pushes', 1 + (index + push) % 4, repositoryId);
+      }
+      if (index % 4 === 1) add(date, 'opened');
+      if (index % 5 === 1) add(date, 'merged');
+      if (index % 3 === 1) add(date, 'events');
+    }
+  } else {
+    api = gitlab(values.url ?? process.env.GITLAB_URL, process.env.GITLAB_TOKEN);
+    const user = await api.get('user');
+    const before = new Date(Date.parse(end) + 2 * dayMs).toISOString().slice(0, 10);
+    const after = new Date(Date.parse(start) - 2 * dayMs).toISOString().slice(0, 10);
+    const filter = { scope: 'created_by_me', order_by: 'updated_at', sort: 'asc' };
+    const [events, requests] = await Promise.all([
+      api.list('users/' + user.id + '/events', { after, before }),
+      api.list('merge_requests', { ...filter, updated_after: after + 'T00:00:00Z' }),
+    ]);
+    const localDate = timestamp => timestamp ? formatDay.format(new Date(timestamp)) : null;
+    for (const event of events) {
+      if (event.target_type === 'MergeRequest') continue;
+      const action = event.action_name ?? '';
+      if (action === 'deleted' && event.push_data) continue;
+      const isPush = event.push_data && !['removed', 'deleted'].includes(event.push_data.action);
+      if (event.push_data && !isPush) continue;
+      add(localDate(event.created_at), isPush ? 'pushes' : 'events',
+        isPush ? event.push_data.commit_count ?? 0 : 0, event.project_id);
+    }
+    for (const mr of requests) {
+      add(localDate(mr.created_at), 'opened');
+      add(localDate(mr.merged_at), 'merged');
+    }
+  }
+
+  const ranked = [...repositoryCommits].sort(([idA, a], [idB, b]) => b - a || idA - idB).slice(0, 5);
+  const demoNames = ['web', 'api', 'mobile', 'platform', 'design-system', 'analytics', 'infra', 'docs'];
+  const topRepositories = await Promise.all(ranked.map(async ([id, commits]) => {
+    const details = api ? await api.get('projects/' + id, [403, 404]) : null;
+    const name = values.demo ? demoNames[id - 1] : details?.path_with_namespace ?? 'Repository #' + id;
+    return { name, commits };
+  }));
+
+  let streak = 0;
+  let longest = 0;
+  const months = Array(12).fill(0);
+  for (const [date, count] of Object.entries(calendar)) {
+    streak = count ? streak + 1 : 0;
+    longest = Math.max(longest, streak);
+    months[Number(date.slice(5, 7)) - 1] += count;
+  }
+
+  const html = render({ year, start, end, cutoff, calendar, totals, months, mergedMonths, longest, topRepositories,
+    tz: values.tz, demo: !!values.demo,
+    name: values.name ?? (values.demo ? 'Alex Volkov' : 'My year') });
+  const path = values.out ?? 'gitlab-wrapped-' + year + '.html';
+  const temporary = path + '.' + randomUUID() + '.tmp';
+  try {
+    await writeFile(temporary, html, { mode: 0o600, flag: 'wx' });
+    await rename(temporary, path);
+  } finally {
+    await rm(temporary, { force: true });
+  }
+  console.log('Saved: ' + path);
+}
+
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
