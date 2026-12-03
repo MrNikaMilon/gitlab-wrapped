@@ -153,17 +153,25 @@ function play(slides, avatar) {
     if (copy.chart) {
       const chart = element('div', '', 'month-chart');
       const peak = Math.max(1, ...copy.chart);
+      const heights = copy.chart.map(value => value > 0 ? Math.max(1, Math.round(value / peak * 8)) : 0);
+      const lastCellAnimationEnd = heights.reduce((latest, height, month) => {
+        for (let cell = 0; cell < height; cell++) {
+          latest = Math.max(latest, 180 + month * 480 + cell * 210 + 800);
+        }
+        return latest;
+      }, 0);
+      const peakCapDelay = lastCellAnimationEnd + 160;
       copy.chart.forEach((value, month) => {
         const column = element('div', '', 'month-column');
         column.setAttribute('aria-label', `${value} actions in month ${month + 1}`);
         const stack = element('div', '', 'month-stack');
-        const height = value > 0 ? Math.max(1, Math.round(value / peak * 8)) : 0;
+        const height = heights[month];
         for (let cell = 0; cell < 8; cell++) {
           const isActive = cell < height;
           if (!isActive) continue;
           const isPeakCap = isActive && month === copy.peakIndex && cell === height - 1;
           const square = element('i', '', 'month-cell active' + (isPeakCap ? ' peak-cap' : ''));
-          square.style.animationDelay = (180 + month * 480 + cell * 210) + 'ms';
+          square.style.animationDelay = (isPeakCap ? peakCapDelay : 180 + month * 480 + cell * 210) + 'ms';
           stack.append(square);
         }
         column.append(stack, element('small', copy.chartLabels?.[month] ?? '', 'month-label'));
