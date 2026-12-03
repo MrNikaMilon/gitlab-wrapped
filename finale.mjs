@@ -35,7 +35,7 @@ export function finale(report, languages) {
   <div class="chooser-label">STYLE</div><div id="styles" aria-label="Card styles"></div>
   <strong id="style-name" aria-live="polite"></strong>
   <div class="chooser-label palette-label">PALETTE</div><div id="swatches" aria-label="Card colors"></div>
-  <button id="save-card">Download card ↓</button>
+  <button id="save-card"><span>Download card</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2v10m-4-4 4 4 4-4"/></svg></button>
   <div class="final-tools"><button id="play">↻ Replay</button><button id="compare">You vs ${prior.year} ↑</button></div>
   </section><dialog id="comparison" aria-labelledby="compare-title"><form method="dialog"><button aria-label="Close comparison">×</button></form>
   <h2 id="compare-title">You vs ${prior.year}</h2><p>${prior.cutoff} → ${report.cutoff} · year to date</p>
