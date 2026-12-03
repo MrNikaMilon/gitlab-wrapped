@@ -1,13 +1,16 @@
 import { storyPlayer, intro, commitSlide } from './player.mjs';
+const bilingual = (en, ru) => ({ ...en, ru });
 export function interactive(report) {
   const format = new Intl.NumberFormat('en-US');
   const label = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
   const dateLabel = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const dateLabelRu = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const weekdays = [0, 0, 0, 0, 0, 0, 0];
   let length = 0;
   let best = 0;
   let start;
   let range = '';
+  let rangeRu = '';
   for (const [date, count] of Object.entries(report.calendar)) {
     weekdays[new Date(date).getUTCDay()] += count;
     if (!count) {
@@ -19,6 +22,7 @@ export function interactive(report) {
     if (length > best) {
       best = length;
       range = dateLabel.format(new Date(start)) + ' — ' + dateLabel.format(new Date(date));
+      rangeRu = dateLabelRu.format(new Date(start)) + ' — ' + dateLabelRu.format(new Date(date));
     }
   }
   const peakMonth = Math.max(...report.months);
@@ -47,6 +51,9 @@ export function interactive(report) {
   const languageRows = [...languages].sort((a, b) => b[1] - a[1]).slice(0, 5)
     .map(([language, percent]) => [language, Math.round(percent) + '%']);
   const starred = report.topRepositories.filter(repo => repo.stars != null);
+  const calendarValues = Object.values(report.calendar);
+  const coverTiles = Array.from({ length: 20 }, (_, index) =>
+    calendarValues[Math.floor(index * (calendarValues.length - 1) / 19)] ?? 0);
   return `
 <section class="panel share" id="share">
   <h2>Your Wrapped card</h2>
@@ -61,25 +68,48 @@ export function interactive(report) {
   </div>
 </section>
 ${storyPlayer([
-  intro(report.name, report.year),
-  commitSlide(report.totals.commits, report.start, report.cutoff),
-  { kind: 'streak', label: 'Longest streak', title: best ? "Consistency is key. You didn’t miss a day for" : "Consistency is key…",
+  bilingual({ kind: 'cover', label: '', year: report.year, tiles: coverTiles,
+    title: 'Your year in code is ready.', footer: 'TAP  →' },
+  { label: '', title: 'Твой год в коде готов.', footer: 'НАЖМИ  →' }),
+  bilingual(intro(report.name, report.year), { label: '', title: 'Привет, ' + report.name + '.',
+    note: 'Ты написал столько кода за год. Давай вспомним, как это было.', footer: 'Итоги ' + report.year + ' года' }),
+  bilingual(commitSlide(report.totals.commits, report.start, report.cutoff), { label: 'Всего коммитов', title: '',
+    note: 'Писал, нажимал, выпускал. В среднем ' + (report.totals.commits / (1 + (Date.parse(report.cutoff) - Date.parse(report.start)) / 86400000)).toFixed(1) + ' коммита в день.',
+    footer: 'Вот сколько кода вышло' }),
+  bilingual({ kind: 'streak', label: 'Longest streak', title: best ? "Consistency is key. You didn’t miss a day for" : "Consistency is key…",
     value: best, blocks: 12, note: best === 1 ? 'day straight.' : 'days straight.', footer: range },
-  { kind: 'weekday', label: 'Peak performance day', title: peakWeekday ? 'We analysed your patterns. One day stood out.' : 'No activity recorded yet.',
+  { label: 'Самая длинная серия', title: best ? 'Регулярность решает. Ты не пропускал ни дня целых' : 'Главное — постоянство…',
+    note: best === 1 ? 'день подряд.' : 'дней подряд.', footer: rangeRu }),
+  bilingual({ kind: 'weekday', label: 'Peak performance day', title: peakWeekday ? 'We analysed your patterns. One day stood out.' : 'No activity recorded yet.',
     rows: ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(label => [label, '', label === day]),
     footer: peakWeekday ? peakWeekday + ' actions on ' + day + 's.' : '' },
-  { kind: 'merges', label: 'Merge requests', title: 'Opened, reviewed, merged.', value: data.metrics[0][0],
+  { label: 'Самый активный день', title: peakWeekday ? 'Мы изучили твою активность. Один день выделился.' : 'Активности пока нет.',
+    rows: ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'].map((name, index) => [name, '', peakWeekday > 0 && index === (weekdays.indexOf(day) + 6) % 7]),
+    footer: peakWeekday ? peakWeekday + ' действий по ' + ({Monday:'понедельникам',Tuesday:'вторникам',Wednesday:'средам',Thursday:'четвергам',Friday:'пятницам',Saturday:'субботам',Sunday:'воскресеньям'}[day] ?? '') + '.' : '' }),
+  bilingual({ kind: 'merges', label: 'Merge requests', title: 'Opened, reviewed, merged.', value: data.metrics[0][0],
     note: 'merge requests merged.', footer: data.metrics[1][0] + ' opened this year' },
-  { kind: 'ranking', label: 'Top repositories', title: 'Where you shipped.',
-    rows: report.topRepositories.map(repo => [repo.name, repo.commits + ' commits']),
+  { label: 'Мёрдж-реквесты', title: 'Открывал, проверял, вливал.', note: 'мёрдж-реквестов влито.', footer: data.metrics[1][0] + ' открыто за год' }),
+  bilingual({ kind: 'ranking', layout: 'repositories', label: 'Top repositories', title: 'Where you shipped.',
+    rows: report.topRepositories.map(repo => [repo.name, repo.commits + ' commits', false, null, true]),
     footer: report.topRepositories.length ? 'By commits in recorded pushes' : 'No recorded commits' },
-  ...(starred.length ? [{ kind: 'stars', label: 'Stars · top repositories', title: 'They say reach for the stars.',
+  { layout: 'repositories', label: 'Топ репозиториев', title: 'Где шла работа.',
+    rows: report.topRepositories.map(repo => [repo.name, format.format(repo.commits) + ' комм.', false, null, true]),
+    footer: report.topRepositories.length ? 'По коммитам из push-событий' : 'Коммитов не найдено' }),
+  ...(starred.length ? [bilingual({ kind: 'stars', label: 'Stars · top repositories', title: 'They say reach for the stars.',
     value: starred.reduce((sum, repo) => sum + repo.stars, 0), note: 'You didn’t reach. You collected.',
-    footer: 'Current stars across ' + starred.length + ' ranked repositories' }] : []),
-  ...(languageRows.length ? [{ kind: 'ranking', label: 'Top languages', title: languageRows.length === 5 ? 'These five spoke back.' : 'The languages you shipped.',
-    rows: languageRows, footer: 'Average language share across measured top repositories' }] : []),
-  { kind: 'merges', label: 'Push events', title: 'Across the available GitLab history', value: report.totals.pushes, note: 'pushes this year.' },
-  { kind: 'month', label: 'Best month', title: month, note: peakMonth + ' recorded actions.', chart: report.months, footer: report.year + ' edition' }
+    footer: 'Current stars across ' + starred.length + ' ranked repositories' },
+  { label: 'Звёзды · топ репозиториев', title: 'Звёзды сами себя не соберут.',
+    note: 'И вот целая коллекция.', footer: 'Сейчас звёзд у ' + starred.length + ' репозиториев' })] : []),
+  ...(languageRows.length ? [bilingual({ kind: 'ranking', layout: 'languages', label: 'Top languages', title: 'But a few resonated deeply.',
+    rows: languageRows.map(([name, percent], index) => [name, index === 0 ? percent + ' OF CODE' : percent, false, index + 1]), footer: 'Average language share across measured top repositories' },
+  { layout: 'languages', label: 'Топ языков', title: 'А некоторые особенно запомнились.',
+    rows: languageRows.map(([name, percent], index) => [name, index === 0 ? percent + ' КОДА' : percent, false, index + 1]), footer: 'Средняя доля среди популярных репозиториев' })] : []),
+  bilingual({ kind: 'merges', label: 'Push events', title: 'Across the available GitLab history', value: report.totals.pushes, note: 'pushes this year.' },
+  { label: 'Push-события', title: 'За всю доступную историю GitLab', note: 'пушей за этот год.' }),
+  bilingual({ kind: 'month', label: 'Most productive month', title: 'A moment of pure brilliance.', chart: report.months,
+    peakIndex: report.months.indexOf(peakMonth), chartLabels: ['J','F','M','A','M','J','J','A','S','O','N','D'] },
+  { label: 'Самый продуктивный месяц', title: 'Момент абсолютного триумфа.', chart: report.months,
+    peakIndex: report.months.indexOf(peakMonth), chartLabels: ['Я','Ф','М','А','М','И','И','А','С','О','Н','Д'] })
 ], report.avatar)}
 <script>(${browser.toString()})(${JSON.stringify(data).replace(/</g, '\\u003c')});</script>`;
 }

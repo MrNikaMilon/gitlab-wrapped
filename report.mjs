@@ -78,9 +78,9 @@ progress{width:100%;accent-color:var(--mint)}.slide{min-height:320px;display:gri
 
 :root{--bg:#090909;--panel:#101010;--ink:#faf8ed;--muted:#bcbab2;--line:#393939;--mint:#d6ff37;--pink:#ff51ab;--orange:#ff7025;--violet:#c6a9ff;--blue:#3542ed}
 body{background:#090909;font-family:Arial,Helvetica,sans-serif}
-body::before{content:attr(data-year);position:fixed;top:15vh;left:50%;transform:translateX(-50%);font:1000 min(43vw,720px)/1 Arial,sans-serif;letter-spacing:-.09em;color:transparent;-webkit-text-stroke:2px #28532b;pointer-events:none;z-index:-1}
+body::before{display:none}
 header,main,footer{max-width:980px}
-main{padding:clamp(14px,3vw,30px);border:1px solid #444;border-radius:28px;background:#0b0b0b;box-shadow:9px 10px 0 #39cb54}
+main{padding:clamp(14px,3vw,30px);border:1px solid #444;border-radius:28px;background:#0b0b0b}
 header span:first-child{color:#faf8ed}.hero{background:#0b0b0b;border:0;border-radius:0;padding:14px 6px 20px;min-height:auto}.hero::before{display:none}
 h1,.hero em{font-weight:950;font-style:normal;color:var(--ink)}h1{font-size:clamp(56px,11vw,120px);margin:7px 0}
 .eyebrow,.stat span,.slide h2,.controls label,header,.legend,footer,.sub{font-family:ui-monospace,Menlo,monospace}
@@ -96,7 +96,7 @@ h1,.hero em{font-weight:950;font-style:normal;color:var(--ink)}h1{font-size:clam
 .charts>.panel:last-child{background:var(--blue);color:white;border:0}.charts>.panel:last-child .sub,.charts th{color:#fff}.charts th,.charts td{border-color:#ffffff55}
 h2{font-weight:900}.heat .c0,.legend .c0{background:#17251a}.c4{background:#53d568}
 .share{border:2px solid #efeada;background:#0a0a0a}.controls label{font-size:.77rem}.controls select{font:600 .96rem Arial,sans-serif}
-dialog{background:#090909;border:2px solid #666;box-shadow:8px 8px #43cb55}.slide{margin:16px 0;padding:clamp(15px,4vw,36px);background:var(--slide-color,var(--mint));border-radius:22px}
+dialog{background:#090909;border:2px solid #666;box-shadow:none}.slide{margin:16px 0;padding:clamp(15px,4vw,36px);background:var(--slide-color,var(--mint));border-radius:22px}
 .slide h2,.slide strong,.slide p{color:#0a0a0a}.slide strong{font-weight:950;letter-spacing:-.065em}.slide p{font-family:ui-monospace,monospace}
 @media(max-width:1030px){main{margin-inline:16px 24px}}@media(max-width:540px){.stat{min-height:115px}.charts{gap:12px}.hero{min-height:0}}
 </style>

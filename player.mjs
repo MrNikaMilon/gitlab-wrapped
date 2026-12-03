@@ -12,7 +12,7 @@ export function storyPlayer(slides, avatar) {
   return `<style>${fonts}${css}</style>
 <dialog id="reel" aria-label="GitLab Wrapped story"><article class="frame">
 <div class="segments" aria-hidden="true"></div>
-<div class="mast"><span>${avatar ? '<img class="avatar" src="' + String(avatar).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) + '" alt="">' : fox} GITLAB WRAPPED</span><button id="leave" aria-label="Close story">×</button></div>
+<div class="mast"><span>${avatar ? '<img class="avatar" src="' + String(avatar).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) + '" alt="">' : fox} GITLAB WRAPPED</span><div class="mast-actions"><button id="language" type="button" aria-label="Switch language to Russian">RU</button><button id="leave" aria-label="Close story">×</button></div></div>
 <div class="scene" aria-live="polite"></div></article>
 <button class="nav prev" aria-label="Previous story">←</button><button class="nav next" aria-label="Next story">→</button></dialog>
 <script>(${play.toString()})(${JSON.stringify(slides).replace(/</g, '\\u003c')},${JSON.stringify(avatar ?? '')});</script>`;
@@ -25,119 +25,271 @@ function play(slides, avatar) {
   const previous = reel.querySelector('.prev');
   const next = reel.querySelector('.next');
   let index = 0;
+  let language = 'en';
   let timer;
-  let remaining = 9000;
-  let startedAt = 0;
+  let progressAnimation;
+  const slideDuration = 10000;
+  let remaining = slideDuration;
+  let transitioning = false;
+  let anchorSide = 'bottom';
+  let revealTimers = [];
   function element(tag, value, cls) {
     const node = document.createElement(tag);
     node.textContent = value;
     if (cls) node.className = cls;
     return node;
   }
-  function countUp(node, target) {
+  function countUp(node, target, delay = 240) {
     const text = String(target);
-    if (!/^\d[\d,]*(?:\.\d+)?$/.test(text) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const finalValue = Number(text.replaceAll(',', ''));
-    const decimals = (text.split('.')[1] ?? '').length;
-    const started = performance.now();
-    const duration = 1100;
-    node.textContent = new Intl.NumberFormat('en-US', { maximumFractionDigits: decimals }).format(0);
-    function tick(now) {
-      const progress = Math.min(1, (now - started) / duration);
-      const eased = 1 - Math.pow(1 - progress, 4);
-      node.textContent = new Intl.NumberFormat('en-US', { maximumFractionDigits: decimals })
-        .format(finalValue * eased);
-      if (progress < 1) requestAnimationFrame(tick);
-      else node.textContent = text;
-    }
-    requestAnimationFrame(tick);
+    const numeric = text.match(/^(\d[\d,]*(?:\.\d+)?)(.*)$/);
+    if (!numeric || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const finalValue = Number(numeric[1].replaceAll(',', ''));
+    const suffix = numeric[2];
+    const decimals = (numeric[1].split('.')[1] ?? '').length;
+    const counterFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: decimals, useGrouping: true });
+    node.textContent = counterFormat.format(0);
+    setTimeout(() => {
+      const started = performance.now();
+      const duration = 2300;
+      function tick(now) {
+        const progress = Math.min(1, (now - started) / duration);
+        const eased = 1 - Math.pow(1 - progress, 4);
+        node.textContent = counterFormat.format(finalValue * eased) + suffix;
+        if (progress < 1) requestAnimationFrame(tick);
+        else node.textContent = counterFormat.format(finalValue) + suffix;
+      }
+      requestAnimationFrame(tick);
+    }, delay);
   }
-  function show() {
+  function show(preserveProgress = false, fromSticker = false) {
+    const savedRemaining = remaining;
     clearTimeout(timer);
-    remaining = 9000;
+    revealTimers.forEach(clearTimeout);
+    revealTimers = [];
+    progressAnimation?.cancel();
+    remaining = preserveProgress ? savedRemaining : slideDuration;
     const slide = slides[index];
+    const copy = language === 'ru' && slide.ru ? slide.ru : slide;
     reel.dataset.kind = slide.kind;
-    reel.dataset.variant = slide.label.toLowerCase().replace(/[^a-z]+/g, '-');
-    bars.replaceChildren(...slides.map((_, n) => element('i', '', n < index ? 'done' : n === index ? 'playing' : '')));
+    reel.dataset.language = language;
+    reel.dataset.layout = slide.layout ?? slide.kind;
+    reel.dataset.anchor = anchorSide;
+    reel.dataset.variant = copy.label.toLowerCase().replace(/[^a-zа-яё]+/gi, '-');
+    bars.replaceChildren(...slides.map((_, n) => {
+      const segment = element('i', '', n < index ? 'done' : n === index ? 'active' : '');
+      segment.append(element('b', '', 'track'));
+      segment.append(element('b', '', n < index ? 'fill done' : n === index ? 'fill playing' : 'fill'));
+      return segment;
+    }));
     const body = element('div', '', 'body');
+    if (slide.kind === 'cover') {
+      const year = element('div', '', 'cover-year');
+      [String(slide.year).slice(0, 2), String(slide.year).slice(2)].forEach((part, partIndex) => {
+        const digits = element('span', part);
+        digits.style.animationDelay = (120 + partIndex * 170) + 'ms';
+        year.append(digits);
+      });
+      body.append(year);
+      const art = element('div', '', 'cover-art');
+      const grid = element('div', '', 'cover-grid');
+      (slide.tiles ?? []).forEach((value, tileIndex) => {
+        const tile = element('i', '', 'cover-tile level-' + (value ? Math.min(4, Math.ceil(Math.log2(value + 1))) : 0));
+        tile.style.animationDelay = (250 + tileIndex * 310) + 'ms';
+        grid.append(tile);
+      });
+      const sticker = element('i', '', 'cover-sticker');
+      art.append(grid, sticker);
+      body.append(art, element('p', copy.title), element('footer', copy.footer));
+    } else {
     if (slide.kind === 'intro') {
       const badge = avatar ? element('img', '', 'badge') : reel.querySelector('.mast svg').cloneNode(true);
       if (avatar) { badge.src = avatar; badge.alt = 'GitLab profile avatar'; }
       badge.classList.add('badge');
       body.append(badge);
     }
-    if (slide.kind === 'commits') body.append(element('div', ('git commit ').repeat(14), 'marquee'));
-    body.append(element('small', slide.label), element('h2', slide.title));
+    if (slide.kind === 'stars') {
+      const sparkles = element('div', '', 'sparkles');
+      sparkles.setAttribute('aria-hidden', 'true');
+      const starPath = 'M50 0 C57 34 66 43 100 50 C66 57 57 66 50 100 C43 66 34 57 0 50 C34 43 43 34 50 0 Z';
+      for (const shape of ['sparkle-xl', 'sparkle-pink', 'sparkle-white', 'sparkle-purple']) {
+        const star = element('span', '', 'sparkle ' + shape);
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 100 100');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', starPath);
+        path.setAttribute('fill', 'currentColor');
+        svg.append(path);
+        star.append(svg);
+        sparkles.append(star);
+      }
+      body.append(sparkles);
+    }
+    if (slide.kind === 'commits') {
+      const marquee = element('div', '', 'marquee');
+      for (let rowIndex = 0; rowIndex < 3; rowIndex++) {
+        const row = element('div', ('git commit   ').repeat(8), 'marquee-row row-' + rowIndex);
+        marquee.append(row);
+      }
+      body.append(marquee);
+    }
+    body.append(element('small', copy.label), element('h2', copy.title));
     if (slide.value != null) {
       const value = element('strong', slide.value);
+      if (String(slide.value).replace(/\D/g, '').length >= 4) value.classList.add('compact-value');
       body.append(value);
-      countUp(value, slide.value);
+      if (!preserveProgress) countUp(value, slide.value);
     }
-    if (slide.note) body.append(element('p', slide.note));
+    if (copy.note) body.append(element('p', copy.note));
     if (slide.blocks) {
       const blocks = element('div', '', 'blocks');
       for (let n = 0; n < slide.blocks; n++) {
         const block = element('i', '', 'block');
-        block.style.animationDelay = (120 + n * 70) + 'ms';
+        block.style.animationDelay = (180 + n * 280) + 'ms';
         blocks.append(block);
       }
       body.append(blocks);
     }
-    if (slide.chart) {
+    if (copy.chart) {
       const chart = element('div', '', 'month-chart');
-      const peak = Math.max(1, ...slide.chart);
-      slide.chart.forEach((value, month) => {
+      const peak = Math.max(1, ...copy.chart);
+      copy.chart.forEach((value, month) => {
         const column = element('div', '', 'month-column');
         column.setAttribute('aria-label', `${value} actions in month ${month + 1}`);
-        const height = Math.round(value / peak * 8);
+        const stack = element('div', '', 'month-stack');
+        const height = value > 0 ? Math.max(1, Math.round(value / peak * 8)) : 0;
         for (let cell = 0; cell < 8; cell++) {
-          const square = element('i', '', cell < height ? 'month-cell active' : 'month-cell');
-          square.style.animationDelay = (100 + month * 35 + cell * 55) + 'ms';
-          column.append(square);
+          const isActive = cell < height;
+          if (!isActive) continue;
+          const isPeakCap = isActive && month === copy.peakIndex && cell === height - 1;
+          const square = element('i', '', 'month-cell active' + (isPeakCap ? ' peak-cap' : ''));
+          square.style.animationDelay = (180 + month * 480 + cell * 210) + 'ms';
+          stack.append(square);
         }
+        column.append(stack, element('small', copy.chartLabels?.[month] ?? '', 'month-label'));
         chart.append(column);
       });
       body.append(chart);
     }
-    if (slide.rows) {
+    if (copy.rows) {
       const list = element('ol', '', 'rows');
-      for (const [label, value, active] of slide.rows) {
-        const row = element('li', '', active ? 'active' : '');
-        row.style.animationDelay = (140 + list.children.length * 85) + 'ms';
-        row.append(element('b', label), element('small', value));
+      for (const [label, value, active, rank, animateValue] of copy.rows) {
+        const row = element('li', '', slide.kind === 'weekday' ? 'weekday-row' : active ? 'active' : '');
+        if (slide.kind === 'weekday' && active) row.dataset.winner = 'true';
+        const rowDelay = slide.kind === 'weekday' ? 240 + list.children.length * 250 : rank != null
+          ? rank === 1 ? 1250 : 2200 + (rank - 2) * 1150
+          : slide.layout === 'repositories'
+            ? list.children.length === 0 ? 1250 : 2200 + (list.children.length - 1) * 1150
+            : 240 + list.children.length * 250;
+        row.style.animationDelay = rowDelay + 'ms';
+        if (rank != null) row.append(element('strong', rank, 'rank'));
+        row.append(element('b', label));
+        const detail = element('small', value);
+        row.append(detail);
+        if (rank != null || animateValue) countUp(detail, value, rowDelay + 250);
         list.append(row);
       }
       body.append(list);
     }
-    body.append(element('footer', slide.footer || ''));
+    body.append(element('footer', copy.footer || ''));
+    }
+    if (fromSticker) body.classList.add('from-sticker');
+    [...body.children].forEach((child, childIndex) => {
+      if (!child.classList.contains('marquee')) {
+        child.style.animationDelay = slide.kind === 'weekday' && child.tagName === 'FOOTER'
+          ? '7900ms' : (140 + childIndex * 220) + 'ms';
+      }
+    });
     scene.replaceChildren(body);
+    if (slide.kind === 'weekday') {
+      const rows = [...body.querySelectorAll('.weekday-row')];
+      const sweepStart = 2600;
+      rows.forEach((row, rowIndex) => {
+        const passing = setTimeout(() => {
+          row.classList.add('passing');
+          const clear = setTimeout(() => row.classList.remove('passing'), 420);
+          revealTimers.push(clear);
+        }, sweepStart + rowIndex * 570);
+        revealTimers.push(passing);
+      });
+      const winner = rows.find(row => row.dataset.winner === 'true');
+      const settle = setTimeout(() => winner?.classList.add('active'), sweepStart + rows.length * 570 + 180);
+      revealTimers.push(settle);
+    }
     previous.disabled = !index;
     next.setAttribute('aria-label', index === slides.length - 1 ? 'View report' : 'Next story');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) startTimer();
   }
   function startTimer() {
-    bars.querySelector('.playing')?.classList.remove('paused');
-    startedAt = Date.now();
-    if (index < slides.length - 1) timer = setTimeout(() => { index++; show(); }, remaining);
+    if (progressAnimation?.playState === 'paused') progressAnimation.play();
+    else {
+      const active = bars.querySelector('.playing');
+      progressAnimation = active?.animate(
+        [{ transform: `scaleX(${(slideDuration - remaining) / slideDuration})` }, { transform: 'scaleX(1)' }],
+        { duration: remaining, easing: 'linear', fill: 'forwards' });
+    }
+    if (index < slides.length - 1) timer = setTimeout(() => navigate(index + 1), remaining);
   }
   function pauseTimer() {
     clearTimeout(timer);
-    remaining = Math.max(0, remaining - (Date.now() - startedAt));
-    bars.querySelector('.playing')?.classList.add('paused');
+    progressAnimation?.pause();
+    remaining = Math.max(0, slideDuration - Number(progressAnimation?.currentTime ?? 0));
   }
   function resumeTimer() {
-    if (!bars.querySelector('.playing')?.classList.contains('paused')) return;
-    if (remaining <= 0 && index < slides.length - 1) { index++; show(); return; }
+    if (progressAnimation?.playState !== 'paused') return;
+    if (remaining <= 0 && index < slides.length - 1) { navigate(index + 1); return; }
     startTimer();
   }
-  function open() { index = 0; reel.showModal(); show(); }
-  previous.onclick = () => { if (index) { index--; show(); } };
+  function navigate(nextIndex, after) {
+    if (transitioning) return;
+    clearTimeout(timer);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (after) after();
+      else { index = nextIndex; show(false, true); }
+      return;
+    }
+    anchorSide = nextIndex > index ? 'bottom' : 'right';
+    reel.dataset.anchor = anchorSide;
+    const body = scene.querySelector('.body');
+    if (!body) return;
+    transitioning = true;
+    progressAnimation?.pause();
+    body.animate([
+      { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' },
+      { opacity: 0, transform: 'scale(.06)', filter: 'blur(7px)' },
+    ], { duration: 720, easing: 'cubic-bezier(.7,0,.84,0)', fill: 'forwards' }).onfinish = () => {
+      if (after) after();
+      else { index = nextIndex; show(false, true); }
+      transitioning = false;
+    };
+  }
+  function open() {
+    index = 0;
+    document.body.classList.add('story-open');
+    reel.showModal();
+    show();
+  }
+  previous.onclick = () => { if (index) navigate(index - 1); };
   next.onclick = () => {
-    if (index < slides.length - 1) { index++; show(); }
-    else { reel.close(); document.querySelector('#share')?.scrollIntoView(); }
+    if (index < slides.length - 1) navigate(index + 1);
+    else navigate(index, () => { reel.close(); document.querySelector('#share')?.scrollIntoView(); });
   };
-  reel.querySelector('#leave').onclick = () => reel.close();
-  reel.onclose = () => clearTimeout(timer);
+  reel.querySelector('#leave').onclick = () => navigate(index, () => reel.close());
+  const languageButton = reel.querySelector('#language');
+  languageButton.onclick = () => {
+    if (transitioning) return;
+    language = language === 'en' ? 'ru' : 'en';
+    languageButton.textContent = language === 'en' ? 'RU' : 'EN';
+    languageButton.setAttribute('aria-label', language === 'en' ? 'Switch language to Russian' : 'Switch language to English');
+    remaining = Math.max(0, slideDuration - Number(progressAnimation?.currentTime ?? 0));
+    show(true);
+  };
+  reel.onclose = () => {
+    document.body.classList.remove('story-open');
+    clearTimeout(timer);
+    revealTimers.forEach(clearTimeout);
+    progressAnimation?.pause();
+  };
   reel.querySelector('.frame').onpointerdown = event => {
     if (event.target.closest('button')) return;
     pauseTimer();
