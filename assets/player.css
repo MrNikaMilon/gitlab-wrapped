@@ -51,6 +51,10 @@ body.story-open>:not(#reel):not(script):not(style){display:none!important}
 #reel .cover-year~footer{position:absolute;right:5%;bottom:8%;max-width:25%;margin:0;text-align:right;font-size:clamp(9px,2.8cqw,12px)}
 #reel h2,#reel p,#reel strong,#reel li{margin:0;line-height:1.04;overflow-wrap:anywhere;letter-spacing:-.035em;color:inherit;font-family:Archivo,Arial,sans-serif}
 #reel h2{margin:12px 0;font-size:clamp(20px,7.4cqw,30px);font-weight:700}
+#reel .copy-sequence{display:grid;align-items:start}
+#reel .sequence-line{grid-area:1/1;opacity:0;visibility:hidden;translate:0 10px;filter:blur(4px);transition:opacity .42s ease,translate .52s cubic-bezier(.22,1,.36,1),filter .42s ease,visibility .42s}
+#reel .sequence-line.active{opacity:1;visibility:visible;translate:0 0;filter:blur(0)}
+#reel .lead-copy{font-size:clamp(22px,7.4cqw,30px);max-width:95%}
 #reel p{font-size:clamp(18px,7cqw,28px);font-weight:650;max-width:95%}
 #reel strong{display:block;font-size:clamp(38px,24cqw,100px);font-weight:900;font-stretch:125%;animation:number-enter .85s .16s cubic-bezier(.16,1,.3,1) both;transform-origin:left center}
 #reel strong.compact-value{font-size:clamp(42px,27cqw,116px)!important;white-space:nowrap;letter-spacing:-.06em}
@@ -86,6 +90,10 @@ body.story-open>:not(#reel):not(script):not(style){display:none!important}
 #reel .blocks{display:flex;gap:6px;margin-top:8cqh;flex-wrap:wrap}
 #reel .block{width:clamp(16px,6cqw,30px);aspect-ratio:1;border-radius:6px;background:var(--accent);box-shadow:0 3px #1114;animation:square-enter .55s cubic-bezier(.16,1,.3,1) both}
 #reel .month-chart{position:absolute;left:6%;right:6%;bottom:6%;height:32%;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(3px,1.1cqw,7px);align-items:end}
+#reel .month-result{position:relative;margin-top:1.5cqh;animation:arrive .82s cubic-bezier(.16,1,.3,1) both}
+#reel .month-result-name{display:block;font:900 clamp(42px,17cqw,72px)/.95 Archivo,Arial,sans-serif;letter-spacing:-.055em}
+#reel .month-result-copy{font-size:clamp(17px,6.6cqw,26px);font-weight:700;line-height:1.1;margin-top:8px;max-width:100%}
+#reel .month-result-number{display:inline-block;font-variant-numeric:tabular-nums}
 #reel .month-column{height:100%;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
 #reel .month-stack{width:100%;height:calc(100% - 19px);min-height:0;display:flex;flex-direction:column-reverse;justify-content:flex-start;align-items:center;gap:clamp(2px,.65cqw,4px)}
 #reel .month-cell{display:block;width:100%;max-width:24px;aspect-ratio:1;flex:0 0 auto;border-radius:4px;background:#111}
@@ -114,6 +122,8 @@ body.story-open>:not(#reel):not(script):not(style){display:none!important}
 #reel[data-layout=languages] .rows li:first-child b{grid-column:2;grid-row:2;font-size:8cqw;line-height:1}
 #reel[data-layout=languages] .rows li:first-child small{grid-column:3;grid-row:1;align-self:start;white-space:nowrap}
 #reel[data-kind=stars] strong{color:var(--accent);font-size:32cqw;margin:6cqh 0}
+#reel[data-kind=stars] .sequence-title{min-height:2.1em}
+#reel[data-kind=commits] .lead-copy{max-width:80%;font-size:clamp(22px,7.4cqw,30px)}
 #reel[data-kind=stars] h2{max-width:62%;font-size:clamp(20px,6.8cqw,29px);line-height:1.04}
 #reel[data-kind=stars] .body>p{max-width:78%}
 #reel .nav{position:absolute;top:48%;color:white;background:#111;width:42px;height:42px;padding:0;font:22px Inter}

@@ -31,6 +31,24 @@ export function interactive(report) {
   const weekdayCounts = weekdayHasCommits ? report.weekdayCommits : weekdays;
   const peakWeekday = Math.max(...weekdayCounts);
   const month = peakMonth ? label.format(new Date(Date.UTC(report.year, report.months.indexOf(peakMonth)))) : '—';
+  const peakIndex = report.months.indexOf(peakMonth);
+  const peakCommitCount = report.monthlyCommits?.[peakIndex] ?? 0;
+  const monthResultValue = peakCommitCount || peakMonth;
+  const monthResultSuffix = peakCommitCount
+    ? ' commits in ' + month + '.'
+    : ' recorded actions in ' + month + '.';
+  const monthNamesRu = ['январе','феврале','марте','апреле','мае','июне','июле','августе','сентябре','октябре','ноябре','декабре'];
+  const monthRu = peakMonth && peakIndex >= 0 ? monthNamesRu[peakIndex] : '—';
+  const peakCommitCountRu = report.monthlyCommits?.[peakIndex] ?? 0;
+  const monthResultValueRu = peakCommitCountRu || peakMonth;
+  const ruPlural = (value, words) => {
+    const n = Math.abs(value) % 100;
+    const last = n % 10;
+    return n > 10 && n < 20 ? words[2] : last > 1 && last < 5 ? words[1] : last === 1 ? words[0] : words[2];
+  };
+  const monthResultSuffixRu = peakCommitCountRu
+    ? ' ' + ruPlural(peakCommitCountRu, ['коммит','коммита','коммитов']) + ' в ' + monthRu + '.'
+    : ' ' + ruPlural(peakMonth, ['действие','действия','действий']) + ' в ' + monthRu + '.';
   const day = peakWeekday ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekdayCounts.indexOf(peakWeekday)] : '—';
   const weekdayFooter = weekdayHasCommits
     ? format.format(peakWeekday) + ' commits on ' + day + 's. The code just flows.'
@@ -72,6 +90,7 @@ ${storyPlayer([
   bilingual(intro(report.name, report.year), { label: '', title: 'Привет, ' + report.name + '.',
     note: 'Ты написал столько кода за год. Давай вспомним, как это было.', footer: 'Итоги ' + report.year + ' года' }),
   bilingual(commitSlide(report.totals.commits, report.start, report.cutoff), { label: 'Всего коммитов', title: '',
+    lead: 'У тебя был очень насыщенный год…',
     note: 'Писал, нажимал, выпускал. В среднем ' + (report.totals.commits / (1 + (Date.parse(report.cutoff) - Date.parse(report.start)) / 86400000)).toFixed(1) + ' коммита в день.',
     footer: 'Вот сколько кода вышло' }),
   bilingual({ kind: 'streak', label: 'Longest streak', title: best ? "Consistency is key. You didn’t miss a day for" : "Consistency is key…",
@@ -94,20 +113,28 @@ ${storyPlayer([
     rows: report.topRepositories.map(repo => [repo.name, format.format(repo.commits) + ' комм.', false, null, true]),
     footer: report.topRepositories.length ? 'По коммитам из push-событий' : 'Коммитов не найдено' }),
   ...(starred.length ? [bilingual({ kind: 'stars', label: 'Stars · top repositories', title: 'They say reach for the stars.',
+    titleSequence: ['You collected them.', 'They say reach for the stars...'],
     value: starred.reduce((sum, repo) => sum + repo.stars, 0), note: 'You didn’t reach. You collected.',
     footer: 'Current stars across ' + starred.length + ' ranked repositories' },
   { label: 'Звёзды · топ репозиториев', title: 'Звёзды сами себя не соберут.',
+    titleSequence: ['Ты собрал их.', 'Говорят, нужно тянуться к звёздам…'],
     note: 'И вот целая коллекция.', footer: 'Сейчас звёзд у ' + starred.length + ' репозиториев' })] : []),
-  ...(languageRows.length ? [bilingual({ kind: 'ranking', layout: 'languages', label: 'Top languages', title: 'But a few resonated deeply.',
+  ...(languageRows.length ? [bilingual({ kind: 'ranking', layout: 'languages', label: 'Top languages', title: 'These five spoke back.',
+    titleSequence: ['Your top tools of choice.', 'You speak many languages...', 'These five spoke back.'],
     rows: languageRows.map(([name, percent], index) => [name, index === 0 ? percent + ' OF CODE' : percent, false, index + 1]), footer: 'Average language share across measured top repositories' },
-  { layout: 'languages', label: 'Топ языков', title: 'А некоторые особенно запомнились.',
+  { layout: 'languages', label: 'Топ языков', title: 'Эти пять ответили взаимностью.',
+    titleSequence: ['Твои главные инструменты.', 'Ты знаешь много языков…', 'Эти пять ответили взаимностью.'],
     rows: languageRows.map(([name, percent], index) => [name, index === 0 ? percent + ' КОДА' : percent, false, index + 1]), footer: 'Средняя доля среди популярных репозиториев' })] : []),
   bilingual({ kind: 'merges', label: 'Push events', title: 'Across the available GitLab history', value: report.totals.pushes, note: 'pushes this year.' },
   { label: 'Push-события', title: 'За всю доступную историю GitLab', note: 'пушей за этот год.' }),
-  bilingual({ kind: 'month', label: 'Most productive month', title: 'A moment of pure brilliance.', chart: report.months,
-    peakIndex: report.months.indexOf(peakMonth), chartLabels: ['J','F','M','A','M','J','J','A','S','O','N','D'] },
-  { label: 'Самый продуктивный месяц', title: 'Момент абсолютного триумфа.', chart: report.months,
-    peakIndex: report.months.indexOf(peakMonth), chartLabels: ['Я','Ф','М','А','М','И','И','А','С','О','Н','Д'] })
+  bilingual({ kind: 'month', label: 'Most productive month', title: 'A moment of pure brilliance.',
+    titleSequence: ['A moment of pure brilliance.', 'Every coder has a moment. Yours was'],
+    resultName: month, resultValue: monthResultValue, resultSuffix: monthResultSuffix,
+    chart: report.months, peakIndex, chartLabels: ['J','F','M','A','M','J','J','A','S','O','N','D'] },
+  { label: 'Самый продуктивный месяц', title: 'Момент абсолютного триумфа.',
+    titleSequence: ['Момент абсолютного триумфа.', 'У каждого разработчика есть свой момент. Твой —'],
+    resultName: monthRu, resultValue: monthResultValueRu, resultSuffix: monthResultSuffixRu,
+    chart: report.months, peakIndex, chartLabels: ['Я','Ф','М','А','М','И','И','А','С','О','Н','Д'] })
 ], report.avatar)}
 `;
 }

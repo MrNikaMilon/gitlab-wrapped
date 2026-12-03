@@ -48,6 +48,7 @@ async function main() {
   const priorWeekdays = Array(7).fill(0);
   let priorCommits = 0;
   const mergedMonths = Array(12).fill(0);
+  const monthlyCommits = Array(12).fill(0);
   const weekdayCommits = Array(7).fill(0);
   const totals = { opened: 0, merged: 0, pushes: 0, commits: 0, events: 0 };
   const inPeriod = date => date && date >= start && date <= cutoff;
@@ -63,6 +64,7 @@ async function main() {
     calendar[date]++;
     totals[kind]++;
     totals.commits += commits;
+    if (kind === 'pushes' && date) monthlyCommits[Number(date.slice(5, 7)) - 1] += commits;
     if (kind === 'pushes' && date) weekdayCommits[new Date(date).getUTCDay()] += commits;
     if (repositoryId != null && commits > 0) {
       repositoryCommits.set(repositoryId, (repositoryCommits.get(repositoryId) ?? 0) + commits);
@@ -138,7 +140,7 @@ async function main() {
     }
 
     const previous = { year: year - 1, cutoff: priorCutoff, calendar: priorCalendar, commits: priorCommits, weekdays: priorWeekdays };
-    const html = render({ previous, year, start, end, cutoff, calendar, totals, months, mergedMonths, weekdayCommits, longest, topRepositories,
+    const html = render({ previous, year, start, end, cutoff, calendar, totals, months, mergedMonths, monthlyCommits, weekdayCommits, longest, topRepositories,
       tz: values.tz, demo: !!values.demo,
       name: displayName, avatar: avatarUrl });
     const temporary = path + '.' + randomUUID() + '.tmp';
